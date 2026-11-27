@@ -1,4 +1,4 @@
-
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -17,20 +17,25 @@ robot = None
 
 
 def load_api_key():
+    # Render and other hosting platforms provide environment variables.
+    api_key = os.getenv("CYBERWAVE_API_KEY")
+
+    if api_key:
+        return api_key
+
+    # Local development fallback.
     env_file = Path(__file__).resolve().parent.parent / ".env.local"
 
-    if not env_file.exists():
-        raise RuntimeError(".env.local file was not found.")
+    if env_file.exists():
+        for line in env_file.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
 
-    for line in env_file.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
+            if line.startswith("CYBERWAVE_API_KEY="):
+                key = line.split("=", 1)[1].strip().strip('"').strip("'")
+                if key:
+                    return key
 
-        if line.startswith("CYBERWAVE_API_KEY="):
-            key = line.split("=", 1)[1].strip().strip('"').strip("'")
-            if key:
-                return key
-
-    raise RuntimeError("CYBERWAVE_API_KEY is missing from .env.local.")
+    raise RuntimeError("CYBERWAVE_API_KEY is missing.")
 
 
 @asynccontextmanager
@@ -67,7 +72,11 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=[
+    "http://localhost:3000",
+    "http://localhost:3001",
+    "https://medlink-command-center.vercel.app",
+],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
