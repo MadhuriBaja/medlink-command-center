@@ -70,6 +70,14 @@ type MissionRecord = {
   executionVerified: boolean;
 };
 
+type NavigationSection =
+  | "overview"
+  | "requests"
+  | "robots"
+  | "map"
+  | "safety"
+  | "history";
+
 const initialRequests: Request[] = [
   {
     id: "MED-2041",
@@ -119,6 +127,22 @@ export default function Home() {
   );
 
   const [executionVerified, setExecutionVerified] = useState(false);
+
+  const [activeSection, setActiveSection] =
+    useState<NavigationSection>("overview");
+
+  // Sidebar navigation
+  function navigateToSection(
+    section: NavigationSection,
+    elementId: string
+  ) {
+    setActiveSection(section);
+
+    document.getElementById(elementId)?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  }
 
   const delivered = requests.filter(
     (r) => r.status === "Delivered"
@@ -227,7 +251,7 @@ export default function Home() {
         ward: request.ward,
       });
 
-      // Save a mission history entry after backend acknowledgement.
+      // Save mission history after backend acknowledgement.
       const startedAt = Date.now();
 
       setMissionHistory((previous) => [
@@ -311,6 +335,50 @@ export default function Home() {
     cyberwaveStatus === "sending" ||
     queued === 0;
 
+  const navigationItems: {
+    label: string;
+    icon: ReactNode;
+    section: NavigationSection;
+    target: string;
+  }[] = [
+    {
+      label: "Overview",
+      icon: <Activity size={18} />,
+      section: "overview",
+      target: "overview-section",
+    },
+    {
+      label: "Medicine requests",
+      icon: <Package size={18} />,
+      section: "requests",
+      target: "medicine-requests",
+    },
+    {
+      label: "Robot fleet",
+      icon: <Bot size={18} />,
+      section: "robots",
+      target: "robot-fleet",
+    },
+    {
+      label: "Hospital map",
+      icon: <MapPin size={18} />,
+      section: "map",
+      target: "hospital-map",
+    },
+    {
+      label: "Safety controls",
+      icon: <ShieldCheck size={18} />,
+      section: "safety",
+      target: "safety-controls",
+    },
+    {
+      label: "Mission history",
+      icon: <History size={18} />,
+      section: "history",
+      target: "mission-history",
+    },
+  ];
+
   return (
     <main className="app-shell">
       <aside className="sidebar">
@@ -332,28 +400,64 @@ export default function Home() {
         <div className="sidebar-label">WORKSPACE</div>
 
         <nav className="navigation">
-          <div className="nav-item active">
-            <Activity size={18} /> Overview
-          </div>
-          <div className="nav-item">
-            <Package size={18} /> Medicine requests
-          </div>
-          <div className="nav-item">
-            <Bot size={18} /> Robot fleet
-          </div>
-          <div className="nav-item">
-            <MapPin size={18} /> Hospital map
-          </div>
+          {navigationItems.slice(0, 4).map((item) => (
+            <button
+              key={item.section}
+              type="button"
+              className={`nav-item ${
+                activeSection === item.section ? "active" : ""
+              }`}
+              onClick={() =>
+                navigateToSection(item.section, item.target)
+              }
+              aria-current={
+                activeSection === item.section ? "page" : undefined
+              }
+              style={{
+                width: "100%",
+                border: "none",
+                textAlign: "left",
+                fontFamily: "inherit",
+                fontSize: "inherit",
+                cursor: "pointer",
+              }}
+            >
+              {item.icon}
+              {item.label}
+            </button>
+          ))}
         </nav>
 
         <div className="sidebar-label">SYSTEM</div>
 
-        <div className="nav-item">
-          <ShieldCheck size={18} /> Safety controls
-        </div>
-        <div className="nav-item">
-          <History size={18} /> Mission history
-        </div>
+        <nav className="navigation">
+          {navigationItems.slice(4).map((item) => (
+            <button
+              key={item.section}
+              type="button"
+              className={`nav-item ${
+                activeSection === item.section ? "active" : ""
+              }`}
+              onClick={() =>
+                navigateToSection(item.section, item.target)
+              }
+              aria-current={
+                activeSection === item.section ? "page" : undefined
+              }
+              style={{
+                width: "100%",
+                border: "none",
+                textAlign: "left",
+                fontFamily: "inherit",
+                fontSize: "inherit",
+                cursor: "pointer",
+              }}
+            >
+              {item.icon}
+              {item.label}
+            </button>
+          ))}
+        </nav>
 
         <div className="sidebar-bottom">
           <div className="system-status">
@@ -378,7 +482,7 @@ export default function Home() {
         <header className="topbar">
           <div>
             <div className="breadcrumb">
-              WORKSPACE / OVERVIEW
+              WORKSPACE / {activeSection.toUpperCase()}
             </div>
             <h1>Command Center</h1>
             <p>
@@ -397,7 +501,7 @@ export default function Home() {
           </div>
         </header>
 
-        <div className="content">
+        <div className="content" id="overview-section">
           <div className="welcome-row">
             <div>
               <h2>Hospital overview</h2>
@@ -460,7 +564,7 @@ export default function Home() {
           </div>
 
           <div className="operations-grid">
-            <section className="map-card">
+            <section className="map-card" id="hospital-map">
               <div className="card-heading">
                 <div>
                   <h3>3D Hospital Environment</h3>
@@ -473,12 +577,14 @@ export default function Home() {
               </div>
 
               <div
+                id="robot-fleet"
                 style={{
                   width: "100%",
                   height: "420px",
                   overflow: "hidden",
                   borderRadius: "9px",
                   border: "1px solid #1d3147",
+                  scrollMarginTop: "24px",
                 }}
               >
                 <HospitalScene mission={mission} />
@@ -588,13 +694,16 @@ export default function Home() {
             </section>
           </div>
 
+          {/* CYBERWAVE STATUS / SAFETY CONTROLS */}
           <section
+            id="safety-controls"
             style={{
               marginTop: "20px",
               padding: "18px",
               border: "1px solid #1d3147",
               borderRadius: "10px",
               background: "#0b1929",
+              scrollMarginTop: "24px",
             }}
           >
             <div
@@ -641,7 +750,12 @@ export default function Home() {
             </p>
           </section>
 
-          <div className="section-heading requests-heading">
+          {/* MEDICINE REQUESTS */}
+          <div
+            className="section-heading requests-heading"
+            id="medicine-requests"
+            style={{ scrollMarginTop: "24px" }}
+          >
             <div>
               <h2>Medicine requests</h2>
               <p>Manage and monitor incoming deliveries</p>
@@ -699,7 +813,11 @@ export default function Home() {
           </section>
 
           {/* MISSION HISTORY */}
-          <div className="section-heading requests-heading">
+          <div
+            className="section-heading requests-heading"
+            id="mission-history"
+            style={{ scrollMarginTop: "24px" }}
+          >
             <div>
               <h2>Mission history</h2>
               <p>
@@ -746,8 +864,7 @@ export default function Home() {
                 <div
                   style={{
                     display: "grid",
-                    gridTemplateColumns:
-                      "1fr 1fr 1fr 1fr 1fr",
+                    gridTemplateColumns: "1fr 1fr 1fr 1fr 1fr",
                     gap: "12px",
                     padding: "14px 18px",
                     color: "#7895ae",
@@ -769,8 +886,7 @@ export default function Home() {
                     key={record.id}
                     style={{
                       display: "grid",
-                      gridTemplateColumns:
-                        "1fr 1fr 1fr 1fr 1fr",
+                      gridTemplateColumns: "1fr 1fr 1fr 1fr 1fr",
                       gap: "12px",
                       alignItems: "center",
                       padding: "16px 18px",
