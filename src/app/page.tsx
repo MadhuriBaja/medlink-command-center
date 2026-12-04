@@ -139,7 +139,8 @@ export default function Home() {
   const [activeSection, setActiveSection] =
     useState<NavigationSection>("overview");
 
-  // Load MongoDB requests. Use sample data if the database is unavailable.
+  // Load requests from MongoDB.
+  // Dispatch status is kept locally and does not modify the stored records.
   useEffect(() => {
     async function loadRequests() {
       try {
@@ -179,7 +180,14 @@ export default function Home() {
             ["Queued", "Delivering", "Delivered"].includes(item.status)
         );
 
-        setRequests(validRequests);
+        // Start every fresh browser load with the original pending queue.
+        // The dispatch simulation must not permanently consume demo requests.
+        const freshDemoQueue = validRequests.map((request) => ({
+          ...request,
+          status: "Queued" as const,
+        }));
+
+        setRequests(freshDemoQueue);
         setUsingDemoData(false);
         setRequestsError("");
       } catch (error) {
@@ -301,60 +309,13 @@ export default function Home() {
       const verified =
         commandResult.execution_verified === true;
 
-      // STEP 2: Update MongoDB when using real database records.
-      // If MongoDB fails, continue with the local demo mission.
-      let updatedRequest: Request = {
+      // STEP 2: Change the request status locally only.
+      // Do not update MongoDB. This keeps the original queue reusable
+      // for the next visitor or after a page refresh.
+      const updatedRequest: Request = {
         ...request,
         status: "Delivering",
       };
-
-      if (!usingDemoData) {
-        try {
-          const updateResponse = await fetch(
-            `${apiUrl}/api/requests/${encodeURIComponent(request.id)}`,
-            {
-              method: "PUT",
-              headers: {
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({
-                ...request,
-                status: "Delivering",
-              }),
-            }
-          );
-
-          if (!updateResponse.ok) {
-            throw new Error(
-              `MongoDB status update returned ${updateResponse.status}.`
-            );
-          }
-
-          const updateResult = await updateResponse.json();
-          const savedRequest = updateResult.request;
-
-          if (
-            !savedRequest ||
-            !savedRequest.id ||
-            !savedRequest.priority ||
-            !savedRequest.status
-          ) {
-            throw new Error("Invalid updated request returned by backend.");
-          }
-
-          updatedRequest = savedRequest as Request;
-        } catch (databaseError) {
-          console.warn(
-            "MongoDB update failed. Continuing in local demo mode.",
-            databaseError
-          );
-
-          setUsingDemoData(true);
-          setRequestsError(
-            "MongoDB unavailable. This delivery is tracked locally and is not saved to MongoDB."
-          );
-        }
-      }
 
       // Update the visible request locally.
       setRequests((previous) =>
